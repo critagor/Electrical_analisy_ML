@@ -1,0 +1,1 @@
+#4. Avaluar i comparar els models.
