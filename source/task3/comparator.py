@@ -82,7 +82,7 @@ def evaluate_model(model, x_train, y_train, x_eval, y_eval, metadata):
     return municipal_results(metadata, y_eval, predictions)
 
 
-def compare_models(n_splits=3):
+def compare_models(n_splits=3, final_test=False):
     (x_train, y_train, x_val, y_val, x_test, y_test,
      meta_train, meta_val, meta_test) = regression.prepare_features(
         include_metadata=True
@@ -128,6 +128,10 @@ def compare_models(n_splits=3):
     ranking = folds.groupby("model")[["MAE", "RMSE"]].mean()
     ranking = ranking.sort_values(["MAE", "RMSE"])
 
+    if not final_test:
+        print(ranking.round(2))
+        return folds, ranking, None
+
     # Refit the best supervised model even if the baseline ranks first.
     best = ranking.drop(index="Seasonal Naive").index[0]
     test = evaluate_model(models[best], x, y, x_test, y_test, meta_test)
@@ -149,4 +153,5 @@ if __name__ == "__main__":
     output.mkdir(parents=True, exist_ok=True)
     folds.to_csv(output / "validation_folds.csv", index=False)
     ranking.to_csv(output / "model_comparison.csv")
-    test.to_csv(output / "test_predictions.csv", index=False)
+    if test is not None:
+        test.to_csv(output / "test_predictions.csv", index=False)
