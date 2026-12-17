@@ -1,2 +1,8 @@
 El fitxer `data.py` s'encarrega de preparar i transformar les dades necessàries per als models de regressió. Primer, carrega les dades de consum elèctric, meteorològiques i socioeconòmiques prèviament processades pel company. Després, processa les dades cadastrals mitjançant una unió espacial (*Spatial Join*) per assignar cada edifici al seu codi postal i calcular característiques com la superfície total, el nombre d'habitatges i l'any mitjà de construcció. Posteriorment, integra totes les fonts en un únic dataset i aplica tècniques de *Feature Engineering*, generant variables temporals, consums històrics i mitjanes mòbils. Finalment, prepara les dades per predir el consum elèctric de les pròximes 96 hores, evitant utilitzar informació futura. Aquest fitxer prepara les dades que posteriorment utilitzaran els algoritmes de Machine Learning de `regression.py`.
 
+Als diferents algoritmes que tenim a regression.py, tenim:
+ - Random Forest: Crea multiples arbres de decisió que treballen de manera independent, introduint aleatorietat a traves de bootstrap i seleccio de variables
+ - Gradient Boosting: Utilitza diferents arbres pero els construeix consecutivament, cada nou arbre intenta corretgir els errors del conjunt anterior
+La principal diferencia es:
+Random Forest utilitza la tècnica de bagging, entrenant múltiples arbres de decisió de manera independent amb mostres aleatòries de les dades i combinant les prediccions mitjançant una mitjana per reduir la variància. En canvi, Gradient Boosting entrena els arbres seqüencialment, de manera que cada nou arbre intenta corregir els errors acumulats pels anteriors.
+ - 
