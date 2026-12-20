@@ -1,7 +1,18 @@
-.venv/
-__pycache__/
-plots/
+# Datasets (s'han de descarregar localment)
 data/
-main_output.log
+
+# Gràfics generats en executar el codi
+plots/
+
+# Resultats generats (mètriques i probabilitats)
+results/
+
+# Entorn virtual i fitxers temporals de Python
+.venv/
+venv/
+__pycache__/
 *.pyc
+main_output.log
+.DS_Store
 .idea/
+
