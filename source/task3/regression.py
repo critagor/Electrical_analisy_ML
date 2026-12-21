@@ -17,20 +17,21 @@ def prepare_features(include_metadata=False):
     test_dataset = data.create_training_dataset(df, test_origins)
 
     columns_to_drop = [
-        "target", "time", "origin", "observed_at", "postalcode"
+        "target", "time", "origin", "observed_at", "postalcode",
+        "localtime", "date", "consumption"
     ]
 
-    # Some versions of the socioeconomic data include a release date.
+    # Older socioeconomic versions used a release date instead of a year.
     if "available_from" in train_dataset.columns:
         columns_to_drop.append("available_from")
 
-    x_train = train_dataset.drop(columns=columns_to_drop)
+    x_train = train_dataset.drop(columns=columns_to_drop, errors="ignore")
     y_train = train_dataset["target"]
 
-    x_val = validation_dataset.drop(columns=columns_to_drop)
+    x_val = validation_dataset.drop(columns=columns_to_drop, errors="ignore")
     y_val = validation_dataset["target"]
 
-    x_test = test_dataset.drop(columns=columns_to_drop)
+    x_test = test_dataset.drop(columns=columns_to_drop, errors="ignore")
     y_test = test_dataset["target"]
 
     # Keep identifiers for municipal evaluation only when requested.
@@ -89,6 +90,8 @@ def predict(model, x):
 
 def forecast_96_hours(model, df, origin):
     future_data = data.forecast_rows(df, origin, training=False)
+    if future_data is None:
+        raise ValueError(f"Incomplete history for forecast origin {origin}")
 
     results = future_data[
         ["postalcode", "time", "origin", "horizon"]

@@ -147,7 +147,7 @@ def compare_models(n_splits=3, final_test=False):
 
 
 if __name__ == "__main__":
-    folds, ranking, test = compare_models()
+    folds, ranking, test = compare_models(n_splits=3, final_test=True)
 
     output = Path(__file__).resolve().parents[2] / "results" / "task3"
     output.mkdir(parents=True, exist_ok=True)
