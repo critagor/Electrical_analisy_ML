@@ -35,4 +35,4 @@ Només la tasca 3:
 python source/task3/task3.py --final
 ```
 
-Les dades processades es reutilitzen si ja existeixen. Els resultats es desan a `results/task3/` i les gràfiques a `plots/task3/`. També es pot executar `python main.py --task 3 --final` des de l'arrel del projecte.
+Les dades processades es reutilitzen si ja existeixen. Per mantenir el temps d'execució raonable, `comparator.py` fita a 100 els orígens emprats per entrenar cada model (`MAX_TRAIN_ORIGINS`). Cada origè conserva els 21 codis postals i les 96 hores, i les particions de validació i el test final s'avaluen completes. Els resultats es desan a `results/task3/` i les gràfiques a `plots/task3/`. També es pot executar `python main.py --task 3 --final` des de l'arrel del projecte.

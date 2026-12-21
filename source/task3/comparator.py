@@ -8,6 +8,21 @@ import pandas as pd
 import regression
 
 
+# Limit the origins used to FIT the supervised models. Every origin still
+# contributes all 21 postal codes and 96 horizons; validation and test
+# periods are evaluated in full.
+MAX_TRAIN_ORIGINS = 100
+
+
+def limit_training_origins(mask, origins):
+    """Keep at most MAX_TRAIN_ORIGINS evenly spaced origins in a train mask."""
+    available = pd.Index(origins[mask].unique()).sort_values()
+    if len(available) <= MAX_TRAIN_ORIGINS:
+        return mask
+    positions = np.linspace(0, len(available) - 1, MAX_TRAIN_ORIGINS).astype(int)
+    return mask & origins.isin(available[positions])
+
+
 def calculate_mae(y_true, y_pred):
     return np.mean(np.abs(y_true - y_pred))
 
@@ -109,8 +124,9 @@ def compare_models(n_splits=3, final_test=False):
 
     scores = []
     for name, model in models.items():
-        print("Evaluating", name)
+        print("Evaluating", name, flush=True)
         for fold, (train, val) in enumerate(splits, start=1):
+            train = limit_training_origins(train, metadata["origin"])
             results = evaluate_model(
                 model, x[train], y[train], x[val], y[val], metadata[val]
             )
@@ -134,7 +150,10 @@ def compare_models(n_splits=3, final_test=False):
 
     # Refit the best supervised model even if the baseline ranks first.
     best = ranking.drop(index="Seasonal Naive").index[0]
-    test = evaluate_model(models[best], x, y, x_test, y_test, meta_test)
+    fit_mask = limit_training_origins(
+        pd.Series(True, index=metadata.index), metadata["origin"]
+    )
+    test = evaluate_model(models[best], x[fit_mask], y[fit_mask], x_test, y_test, meta_test)
     test["model"] = best
     test_scores = calculate_metrics(test["actual"], test["prediction"])
 
