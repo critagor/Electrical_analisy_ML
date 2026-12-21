@@ -18,6 +18,28 @@ RAW_DIR = "data/all_data" if os.path.isdir("data/all_data") else "data"
 PROCESSED_DIR = os.path.join("data", "processed")
 
 
+def _rolling_basic(expr, method, window):
+    """Support both the min_samples and min_periods Polars APIs."""
+    try:
+        return getattr(expr, method)(window, min_samples=1, center=False)
+    except TypeError:
+        return getattr(expr, method)(window, min_periods=1, center=False)
+
+
+def _rolling_quantile(expr, quantile, window):
+    """Support both the min_samples and min_periods Polars APIs."""
+    try:
+        return expr.rolling_quantile(
+            quantile=quantile, window_size=window,
+            min_samples=1, center=False, interpolation="nearest"
+        )
+    except TypeError:
+        return expr.rolling_quantile(
+            quantile=quantile, window_size=window,
+            min_periods=1, center=False, interpolation="nearest"
+        )
+
+
 def build_and_save_datasets() -> None:
     """Llegeix els datasets originals, aplica la neteja base i els desa a disc."""
     os.makedirs(PROCESSED_DIR, exist_ok=True)
@@ -95,23 +117,14 @@ def build_and_save_datasets() -> None:
         .sort([pl.col("postalcode"), pl.col("localtime")])
     )
 
-    # Càlcul de finestres mòbils per detectar anomalies (compatible amb Polars >= 1.21)
+    # Rolling windows used to detect anomalies.
     rolling_results = consumption.group_by("postalcode", maintain_order=True).agg(
         [
-            pl.col("consumption")
-            .rolling_mean(48, min_samples=1, center=False)
+            _rolling_basic(pl.col("consumption"), "rolling_mean", 48)
             .alias("rolling_mean"),
-            pl.col("consumption")
-            .rolling_std(48, min_samples=1, center=False)
+            _rolling_basic(pl.col("consumption"), "rolling_std", 48)
             .alias("rolling_std"),
-            pl.col("consumption")
-            .rolling_quantile(
-                quantile=0.1,
-                window_size=168,
-                min_samples=1,
-                center=False,
-                interpolation="nearest",
-            )
+            _rolling_quantile(pl.col("consumption"), 0.1, 168)
             .alias("rolling_q10"),
         ]
     )
