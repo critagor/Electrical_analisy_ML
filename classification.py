@@ -25,6 +25,14 @@ from preparaci_i_neteja_de_dades import load_processed_data, PROCESSED_DIR
 
 warnings.filterwarnings("ignore")
 
+
+def rolling_mean_compat(expr, window):
+    """Support both the min_samples and min_periods Polars APIs."""
+    try:
+        return expr.rolling_mean(window, min_samples=window)
+    except TypeError:
+        return expr.rolling_mean(window_size=window, min_periods=window)
+
 RESULTS_DIR = "results/task2"
 os.makedirs(RESULTS_DIR, exist_ok=True)
 os.makedirs(PROCESSED_DIR, exist_ok=True)
@@ -124,11 +132,9 @@ def build_lag_features(consumption: pl.DataFrame, clusters: pl.DataFrame) -> pl.
         .with_columns(
             pl.col("consumption_daily").shift(1).over("postalcode")
             .alias("consumption_lag_1"),
-            pl.col("consumption_daily")
-            .shift(1)
-            .over("postalcode")
-            .rolling_mean(window_size=7, min_samples=7)
-            .alias("consumption_rolling_7d"),
+            rolling_mean_compat(
+                pl.col("consumption_daily").shift(1).over("postalcode"), 7
+            ).alias("consumption_rolling_7d"),
         )
     )
 
@@ -887,7 +893,10 @@ def run_interpret() -> None:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from sklearn.calibration import CalibratedClassifierCV, calibration_curve
-    from sklearn.frozen import FrozenEstimator
+    try:
+        from sklearn.frozen import FrozenEstimator
+    except ImportError:
+        FrozenEstimator = None  # scikit-learn < 1.6 uses cv="prefit"
     from sklearn.inspection import permutation_importance
     from sklearn.metrics import log_loss
 
@@ -933,8 +942,12 @@ def run_interpret() -> None:
         return float(log_loss(y_test, proba_of(est, X_test), labels=[0, 1, 2]))
 
     ll_base = ll_of(pipeline)
-    print(f"    Refit amb {params} -> Log-Loss test {ll_base:.6f} (esperat 0,2440)")
-    assert abs(ll_base - 0.2440) < 1e-3, "El refit no reprodueix el model de l'apartat 2"
+    expected_ll = float(
+        ms.loc[ms["model"] == "HistGradientBoosting", "test_log_loss"].iloc[0]
+    )
+    print(f"    Refit amb {params} -> Log-Loss test {ll_base:.6f} "
+          f"(esperat {expected_ll:.6f} segons apartat 2)")
+    assert abs(ll_base - expected_ll) < 1e-3, "El refit no reprodueix el model de l'apartat 2"
 
     def ece_multiclass(y, P, n_bins=10):
         """ECE OvR macro. Cada bin es pondera amb la seva fracció real n_b/N,
@@ -981,8 +994,13 @@ def run_interpret() -> None:
     # del split, així que train i calib poden ser els mateixos índexs.
     holdout_split = [(np.arange(len(X_cal)), np.arange(len(X_cal)))]
     for method in ["sigmoid", "isotonic"]:
-        cal_h = CalibratedClassifierCV(estimator=FrozenEstimator(base_pre),
-                                       method=method, cv=holdout_split)
+        if FrozenEstimator is not None:
+            cal_h = CalibratedClassifierCV(estimator=FrozenEstimator(base_pre),
+                                           method=method, cv=holdout_split)
+        else:
+            # scikit-learn < 1.6 calibrates a pre-fitted estimator with cv="prefit".
+            cal_h = CalibratedClassifierCV(estimator=base_pre,
+                                           method=method, cv="prefit")
         cal_h.fit(X_cal, y_cal)
         variants[f"holdout_{method}"] = cal_h
 
